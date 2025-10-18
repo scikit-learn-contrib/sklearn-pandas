@@ -98,3 +98,73 @@ def test_raises_type_error(mock_fit):
     """
     with pytest.raises(TypeError):
         _call_fit(Trans().fit, 'X', 'y', kwarg='kwarg')
+
+
+def test_transformer_pipeline_accepts_list():
+    """
+    Test that TransformerPipeline accepts list of steps.
+    Regression test for issue #267 (tosequence removal in sklearn 1.7.0)
+    """
+    steps = [
+        ('trans1', Trans()),
+        ('trans2', Trans())
+    ]
+
+    pipeline = TransformerPipeline(steps)
+    assert len(pipeline.steps) == 2
+    assert pipeline.steps[0][0] == 'trans1'
+    assert pipeline.steps[1][0] == 'trans2'
+    assert isinstance(pipeline.steps, list)
+
+
+def test_transformer_pipeline_accepts_tuple():
+    """
+    Test that TransformerPipeline accepts tuple of steps.
+    Regression test for issue #267 (tosequence removal in sklearn 1.7.0)
+    """
+    steps = (
+        ('trans1', Trans()),
+        ('trans2', Trans())
+    )
+
+    pipeline = TransformerPipeline(steps)
+    assert len(pipeline.steps) == 2
+    assert pipeline.steps[0][0] == 'trans1'
+    assert pipeline.steps[1][0] == 'trans2'
+    assert isinstance(pipeline.steps, list)
+
+
+def test_transformer_pipeline_accepts_generator():
+    """
+    Test that TransformerPipeline accepts generator of steps.
+    Regression test for issue #267 (tosequence removal in sklearn 1.7.0)
+    """
+
+    def step_generator():
+        yield ('trans1', Trans())
+        yield ('trans2', Trans())
+
+    pipeline = TransformerPipeline(step_generator())
+    assert len(pipeline.steps) == 2
+    assert pipeline.steps[0][0] == 'trans1'
+    assert pipeline.steps[1][0] == 'trans2'
+    assert isinstance(pipeline.steps, list)
+
+
+def test_transformer_pipeline_steps_is_list():
+    """
+    Test that steps attribute is always a list after initialization.
+    This ensures list() conversion works correctly (replacing tosequence).
+    Regression test for issue #267 (tosequence removal in sklearn 1.7.0)
+    """
+    # Test with list input
+    pipeline1 = TransformerPipeline([('trans', Trans())])
+    assert isinstance(pipeline1.steps, list)
+
+    # Test with tuple input
+    pipeline2 = TransformerPipeline((('trans', Trans()),))
+    assert isinstance(pipeline2.steps, list)
+
+    # Test with iterator input
+    pipeline3 = TransformerPipeline(iter([('trans', Trans())]))
+    assert isinstance(pipeline3.steps, list)

@@ -1,6 +1,5 @@
 import six
 from sklearn.pipeline import _name_estimators, Pipeline
-from sklearn.utils import tosequence
 
 
 def _call_fit(fit_method, X, y=None, **kwargs):
@@ -36,13 +35,17 @@ class TransformerPipeline(Pipeline):
     """
 
     def __init__(self, steps):
+        # Convert to list first to handle generators/iterators
+        # (replacement for removed sklearn.utils.tosequence)
+        steps = list(steps)
+
         names, estimators = zip(*steps)
         if len(dict(steps)) != len(steps):
             raise ValueError(
                 "Provided step names are not unique: %s" % (names,))
 
         # shallow copy of steps
-        self.steps = tosequence(steps)
+        self.steps = steps
         estimator = estimators[-1]
 
         for e in estimators:
