@@ -230,6 +230,69 @@ def test_transformed_names_complex_alias(complex_dataframe):
     assert mapper.transformed_names_ == ['new_a', 'new_b', 'new_c']
 
 
+def test_get_feature_names_out_not_fitted():
+    """
+    get_feature_names_out raises ValueError if called before fitting
+    """
+    mapper = DataFrameMapper([('a', StandardScaler())])
+    with pytest.raises(ValueError, match="not fitted yet"):
+        mapper.get_feature_names_out()
+
+
+def test_get_feature_names_out_single_column(simple_dataframe):
+    """
+    get_feature_names_out for single column transform
+    """
+    df = simple_dataframe
+    mapper = DataFrameMapper([('a', StandardScaler())])
+    mapper.fit(df)
+    names = mapper.get_feature_names_out()
+    assert list(names) == ['a']
+
+
+def test_get_feature_names_out_multi_column(complex_dataframe):
+    """
+    get_feature_names_out for multi-column transform
+    """
+    df = complex_dataframe
+    mapper = DataFrameMapper([('target', LabelBinarizer())])
+    mapper.fit(df)
+    names = mapper.get_feature_names_out()
+    assert list(names) == ['target_a', 'target_b', 'target_c']
+
+
+def test_get_feature_names_out_passthrough(simple_dataframe):
+    """
+    get_feature_names_out for passthrough columns
+    """
+    df = simple_dataframe
+    mapper = DataFrameMapper([('a', None)])
+    mapper.fit(df)
+    names = mapper.get_feature_names_out()
+    assert list(names) == ['a']
+
+
+def test_get_feature_names_out_mixed(simple_dataframe):
+    """
+    get_feature_names_out for mixed transforms and passthrough
+    """
+    df = DataFrame({'a': [1, 2, 3], 'b': [4, 5, 6], 'c': [7, 8, 9]})
+    mapper = DataFrameMapper([
+        ('a', StandardScaler()),
+        ('b', None),
+        ('c', LabelBinarizer())  # assuming single unique values, but anyway
+    ])
+    mapper.fit(df)
+    names = mapper.get_feature_names_out()
+    # a: scaled -> 'a'
+    # b: passthrough -> 'b'
+    # c: binarizer -> 'c_7', 'c_8', 'c_9' or similar
+    # But since LabelBinarizer on [7,8,9], it will create columns for each unique
+    assert len(names) >= 2  # at least a and b
+    assert 'a' in names
+    assert 'b' in names
+
+
 def test_exception_column_context_transform(simple_dataframe):
     """
     If an exception is raised when transforming a column,
