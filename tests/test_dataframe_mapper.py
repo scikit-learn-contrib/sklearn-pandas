@@ -1017,6 +1017,19 @@ def test_heterogeneous_output_types_input_df():
     assert dft['feat2'].dtype == np.dtype('float64')
 
 
+class GetColumnsByDtype:
+    """
+    Callable selector returning an index or array instead of a list.
+    """
+    def __init__(self, dtype, as_array=False):
+        self.dtype = dtype
+        self.as_array = as_array
+
+    def __call__(self, X):
+        columns = X.columns[X.dtypes == self.dtype]
+        return columns.values if self.as_array else columns
+
+
 def test_make_column_selector(iris_dataframe):
     t = DataFrameMapper([
         (make_column_selector(dtype_include=float), None, {'alias': 'x'}),
@@ -1031,3 +1044,47 @@ def test_make_column_selector(iris_dataframe):
     t2 = pickle.loads(pickled)
     xt2 = t2.transform(iris_dataframe)
     assert np.array_equal(xt.values, xt2.values)
+
+
+@pytest.mark.parametrize('selector', [
+    make_column_selector(dtype_include=float),
+    GetColumnsByDtype(float),
+    GetColumnsByDtype(float, as_array=True),
+])
+@pytest.mark.parametrize('default', [None, StandardScaler()])
+def test_callable_selector_with_default(selector, default):
+    """
+    Columns picked by a callable selector are not handled again by default,
+    also after refitting with data where it picks other columns.
+    """
+    df = pd.DataFrame({'a': [1., 2., 3.], 'b': [4, 5, 6], 'c': [7, 8, 10]})
+    refit_df = df.astype({'a': int, 'b': float})
+    mapper = DataFrameMapper([(selector, None, {'alias': 'x'})],
+                             default=default)
+
+    for data, selected in ((df, ['a']), (refit_df, ['b'])):
+        expected = DataFrameMapper([(selected, None)], default=default)
+        expected = expected.fit_transform(data)
+        assert expected.shape == (3, 3)
+        np.testing.assert_allclose(mapper.fit_transform(data), expected)
+        np.testing.assert_allclose(mapper.fit(data).transform(data), expected)
+
+        unpickled = pickle.loads(pickle.dumps(mapper))
+        np.testing.assert_allclose(unpickled.transform(data), expected)
+
+
+@pytest.mark.parametrize('columns', [
+    ['a', 'b'],
+    make_column_selector(dtype_include=float),
+])
+@pytest.mark.parametrize('default', [None, StandardScaler()])
+def test_default_without_unselected_columns(columns, default):
+    """
+    The default transformer is skipped if every column is selected.
+    """
+    df = pd.DataFrame({'a': [1., 2., 3.], 'b': [4., 5., 6.]})
+    mapper = DataFrameMapper([(columns, None, {'alias': 'x'})],
+                             default=default)
+    np.testing.assert_allclose(mapper.fit_transform(df), df)
+    np.testing.assert_allclose(mapper.fit(df).transform(df), df)
+    assert mapper.transformed_names_ == ['x_0', 'x_1']
