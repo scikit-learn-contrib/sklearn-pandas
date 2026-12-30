@@ -136,11 +136,14 @@ class DataFrameMapper(BaseEstimator, TransformerMixin):
     def _selected_columns(self):
         """
         Return a set of selected columns in the feature list.
+
+        Once fitted, use the built features, where callable selectors have
+        been replaced by the columns they selected.
         """
         selected_columns = set()
-        for feature in self.features:
+        for feature in getattr(self, 'built_features', self.features):
             columns = feature[0]
-            if isinstance(columns, list):
+            if isinstance(columns, (list, np.ndarray, pd.Index)):
                 selected_columns = selected_columns.union(set(columns))
             else:
                 selected_columns.add(columns)
@@ -249,9 +252,10 @@ class DataFrameMapper(BaseEstimator, TransformerMixin):
         # handle features not explicitly selected
         if self.built_default:  # not False and not None
             unsel_cols = self._unselected_columns(X)
-            with add_column_names_to_exception(unsel_cols):
-                Xt = self._get_col_subset(X, unsel_cols, self.input_df)
-                _call_fit(self.built_default.fit, Xt, y)
+            if unsel_cols:
+                with add_column_names_to_exception(unsel_cols):
+                    Xt = self._get_col_subset(X, unsel_cols, self.input_df)
+                    _call_fit(self.built_default.fit, Xt, y)
         return self
 
     def get_names(self, columns, transformer, x, alias=None, prefix='',
@@ -363,8 +367,11 @@ class DataFrameMapper(BaseEstimator, TransformerMixin):
                 columns, transformers, Xt, alias, prefix, suffix)
 
         # handle features not explicitly selected
+        unsel_cols = []
         if self.built_default is not False:
             unsel_cols = self._unselected_columns(X)
+        # a default transformer cannot be applied to zero columns
+        if unsel_cols or self.built_default is None:
             Xt = self._get_col_subset(X, unsel_cols, self.input_df)
             if self.built_default is not None:
                 with add_column_names_to_exception(unsel_cols):

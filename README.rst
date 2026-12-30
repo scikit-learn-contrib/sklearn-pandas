@@ -522,6 +522,12 @@ Changelog
 ---------
 
 
+Unreleased
+**********
+* Fixed ``default`` being applied again to the columns selected by a callable (#259).
+* Skip the ``default`` transformer if every column is selected explicitly.
+
+
 2.2.0 (2021-05-07)
 ******************
 * Added an ability to provide callable functions instead of static column list.
@@ -698,3 +704,4 @@ Other contributors:
 * Zac Stewart (@zacstewart)
 * Parul Singh (@paro1234)
 * Vincent Heusinkveld (@VHeusinkveld)
+* @kaluli123123
